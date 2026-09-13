@@ -70,7 +70,11 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          pip install ruff pytest httpx
+          # Pin ruff: its default rule set is not stable across releases, and an
+          # unpinned `pip install ruff` once turned untouched service code red when a
+          # new release enabled more default rules. Bump this deliberately, then run
+          # `ruff check --fix .` in service/ (config lives in the repo-root ruff.toml).
+          pip install ruff==0.16.7 pytest httpx
 
       - name: Lint (ruff)
         run: ruff check .
