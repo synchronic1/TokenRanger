@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import logging
 import dataclasses
+import logging
 
-from langchain_ollama import ChatOllama
-from langchain_core.prompts import ChatPromptTemplate
+from inference_router import InferenceProfile, InferenceRouter
 from langchain_core.output_parsers import StrOutputParser
-
-from inference_router import InferenceRouter, InferenceProfile
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_ollama import ChatOllama
 
 logger = logging.getLogger("tokenranger.compressor")
 

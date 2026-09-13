@@ -1,12 +1,12 @@
+from __future__ import annotations
+
 import asyncio
-import time
 import logging
-from enum import Enum
+import time
 from dataclasses import dataclass
-from typing import Optional
+from enum import Enum
 
 import httpx
-
 from config import Settings
 
 logger = logging.getLogger("tokenranger.router")
@@ -35,7 +35,7 @@ class InferenceRouter:
 
     def __init__(self, settings: Settings):
         self.settings = settings
-        self._profile_cache: Optional[InferenceProfile] = None
+        self._profile_cache: InferenceProfile | None = None
         self._cache_ts: float = 0
         self._probe_lock: asyncio.Lock = asyncio.Lock()
 

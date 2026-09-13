@@ -1,0 +1,21 @@
+# Ruff has no config in this repo, so it falls back to its own default target
+# version (currently py310). That default silently drifts between ruff releases,
+# which is how a routine `pip install ruff` in CI once turned untouched service
+# code red. Pin the floor explicitly.
+#
+# The service is deployed on macOS system Python 3.9 as well as in a 3.10 venv,
+# so the floor is py39. Declaring it makes ruff version-gate its suggestions
+# correctly instead of proposing syntax the runtime cannot parse.
+target-version = "py39"
+
+[lint]
+# UP045 rewrites `Optional[X]` to `X | None`. That rewrite is not safe here:
+# pydantic evaluates model field annotations when the class is created, and on
+# Python 3.9 `X | None` raises TypeError at that point because pydantic does not
+# pull in `eval_type_backport`. `from __future__ import annotations` does not
+# rescue it either — pydantic resolves the deferred string itself.
+#
+# So pydantic models must keep `Optional[X]`. Non-pydantic annotations (function
+# parameters in modules using the future import, function-local variables) are
+# fine either way and ruff will leave them alone.
+extend-ignore = ["UP045"]

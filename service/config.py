@@ -1,5 +1,8 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from __future__ import annotations
+
 from typing import Optional
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -22,6 +25,11 @@ class Settings(BaseSettings):
     probe_cache_ttl: float = 300.0
 
     log_level: str = "INFO"
+    # Optional[...] rather than `str | None`: pydantic evaluates field annotations at
+    # class-creation time, and on Python 3.9 (macOS system Python) `str | None` raises
+    # TypeError there because pydantic ships no eval_type_backport for it. The
+    # `from __future__ import annotations` above does not help — pydantic resolves the
+    # string itself. See ruff.toml for why UP045 is disabled.
     metrics_file: Optional[str] = None
 
     model_config = SettingsConfigDict(env_prefix="TOKENRANGER_")

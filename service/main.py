@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-import time
 import logging
+import time
 from typing import Optional
 
-from fastapi import FastAPI
-from pydantic import BaseModel
-
-from config import Settings
-from inference_router import InferenceRouter
 from compressor import ContextCompressor
+from config import Settings
+from fastapi import FastAPI
+from inference_router import InferenceRouter
+from pydantic import BaseModel
 
 settings = Settings()
 logging.basicConfig(
@@ -36,6 +35,8 @@ class CompressRequest(BaseModel):
     session_history: str = ""
     lance_results: str = ""
     max_tokens: int = 2000
+    # Optional[...] not `str | None` — pydantic evaluates these at class creation and
+    # `str | None` raises TypeError on Python 3.9. See ruff.toml / service/config.py.
     model_override: Optional[str] = None
     strategy_override: Optional[str] = None
     turn_meta: list[TurnMeta] = []
@@ -88,9 +89,7 @@ async def compress(req: CompressRequest):
 @app.get("/health")
 async def health():
     profile = await router.probe()
-    if profile.compute_class.value == "unavailable":
-        status = "degraded"
-    elif profile.compression_strategy == "passthrough":
+    if profile.compute_class.value == "unavailable" or profile.compression_strategy == "passthrough":
         status = "degraded"
     else:
         status = "ok"
