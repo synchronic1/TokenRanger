@@ -44,10 +44,14 @@ jobs:
 
       - name: Check for common issues
         run: |
-          # Ensure no console.log left in production code
-          if grep -rn "console\.log" src/ index.ts 2>/dev/null | grep -v "// ok" | grep -v test; then
-            echo "⚠️  Found console.log in source files (use logger instead)"
+          # Ensure no console.log left in library code. Scope is src/ only:
+          # index.ts is the plugin entry point and its `setup` command prints to
+          # the console on purpose, so it is not a violation.
+          if grep -rn "console\.log" src/ 2>/dev/null | grep -v "// ok" | grep -v test; then
+            echo "::error::console.log found in src/ — use the plugin logger instead"
+            exit 1
           fi
+          echo "✅ No console.log in src/"
 
   # ─── Python Service ──────────────────────────────────────
   python:
@@ -106,17 +110,29 @@ jobs:
 
       - name: Check for hardcoded secrets
         run: |
-          # Scan for API keys, tokens, passwords in source
+          # Scan for API keys, tokens, passwords in source.
+          # These patterns must be POSIX ERE: grep -E supports no lookahead, and
+          # a PCRE-only construct makes grep exit 2. Because the exit status is
+          # what the `if` tests, that failed silently as "no match" — the pattern
+          # was never actually scanned for.
           FOUND=0
-          for pattern in "sk-ant-" "sk-proj-" "AKIA" "password\s*=" "secret\s*=" "token\s*=\s*['\"](?!$)"; do
-            if grep -rniE "$pattern" src/ service/ index.ts scripts/ 2>/dev/null | grep -v "test" | grep -v "example" | grep -v "placeholder" | grep -v ".env"; then
+          for pattern in \
+            "sk-ant-" \
+            "sk-proj-" \
+            "AKIA" \
+            "password[[:space:]]*=" \
+            "secret[[:space:]]*=" \
+            "token[[:space:]]*=[[:space:]]*['\"][^'\"]"; do
+            if grep -rniE "$pattern" src/ service/ index.ts scripts/ 2>/dev/null | grep -v "test" | grep -v "example" | grep -v "placeholder" | grep -v "\.env"; then
               echo "⚠️  Potential secret found matching: $pattern"
               FOUND=1
             fi
           done
-          if [ $FOUND -eq 0 ]; then
-            echo "✅ No hardcoded secrets detected"
+          if [ "$FOUND" -ne 0 ]; then
+            echo "::error::Potential hardcoded secrets detected — see matches above"
+            exit 1
           fi
+          echo "✅ No hardcoded secrets detected"
 
       - name: Check Python dependencies for known vulnerabilities
         run: |
@@ -157,9 +173,11 @@ jobs:
         run: |
           cd service
           pip install -r requirements.txt
-          # Start with a dummy Ollama URL (won't actually connect)
-          OLLAMA_URL=http://localhost:11434 \
-          LOG_LEVEL=DEBUG \
+          # Start with a dummy Ollama URL (won't actually connect).
+          # Settings is declared with env_prefix="TOKENRANGER_" (service/config.py),
+          # so the prefix is required or these are ignored entirely.
+          TOKENRANGER_OLLAMA_BASE_URL=http://localhost:11434 \
+          TOKENRANGER_LOG_LEVEL=DEBUG \
           timeout 10 python -c "
           from config import Settings
           from compressor import ContextCompressor
@@ -168,8 +186,8 @@ jobs:
           r = InferenceRouter(s)
           c = ContextCompressor(r)
           print('✅ Service components initialize successfully')
-          print(f'  Config: serviceUrl={s.service_url}, model={s.preferred_model}')
-          " || true
+          print(f'  Config: host={s.service_host}:{s.service_port}, model={s.gpu_compression_model}, log_level={s.log_level}')
+          "
 
       - name: Verify plugin manifest
         run: |
