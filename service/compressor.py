@@ -251,6 +251,6 @@ class ContextCompressor:
         parts = []
         if history:
             parts.append(f"<session-summary>\n{history}\n</session-summary>")
-        if memories:
+        if memories.strip():
             parts.append(f"<relevant-memories>\n{memories}\n</relevant-memories>")
         return "\n\n".join(parts)
